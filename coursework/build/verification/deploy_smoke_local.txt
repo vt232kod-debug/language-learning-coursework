@@ -1,0 +1,9 @@
+ Container mapz-coursework-app-1 Waiting 
+ Container mapz-coursework-db-1 Waiting 
+ Container mapz-coursework-db-1 Healthy 
+ Container mapz-coursework-app-1 Healthy 
+app Up 5 seconds (healthy)
+db Up 10 seconds (healthy)
+{"status":"UP"}
+ Volume mapz-coursework_dbdata Removed 
+ Network mapz-coursework_default Removed 

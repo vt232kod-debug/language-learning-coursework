@@ -1,0 +1,6 @@
+00. run   showWord                 0    1/1     SAT
+01. run   wordWithoutSchedule      0    1/1     SAT
+02. check ScheduleNotShared        0       UNSAT
+03. check RepetitionsPositive      0       UNSAT
+04. check EveryWordHasSchedule     0    1/1     SAT
+05. check MarkedHasOwner           0    1/1     SAT

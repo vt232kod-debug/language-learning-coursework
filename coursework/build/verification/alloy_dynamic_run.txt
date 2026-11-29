@@ -1,0 +1,14 @@
+00. check InvariantPreserved       0       UNSAT
+01. check RelearningOnlyAfterReview     0       UNSAT
+02. check CounterNeverDecreases     0       UNSAT
+03. run   canNew                   0    1/1     SAT
+04. run   canLearning              0    1/1     SAT
+05. run   canReview                0    1/1     SAT
+06. run   canRelearning            0    1/1     SAT
+07. run   canRemoved               0    1/1     SAT
+08. run   fullScenario             0    1/1     SAT
+09. check LearningTerminates       0    1/1     SAT
+10. check LearningTerminatesF1     0       UNSAT
+11. check LearningTerminatesF1F2     0       UNSAT
+12. check MutantPreservesInv       0    1/1     SAT
+java -jar $A exec -f -c '*' -t text lab08_dynamic.als  110.70s user 1.73s system 108% cpu 1:44.10 total

@@ -1,0 +1,23 @@
+Parsed 1 module in 0.039 secs. No syntax errors
+Type checked 1 module in 0.087 secs. No type errors
+Completed 1 module in 0.058 secs. No completion errors
+Bye
+--- interpreter ---
+Parsed 1 module in 0.029 secs. No syntax errors
+Type checked 1 module in 0.078 secs. No type errors
+Initialized 1 module in 0.1 secs. No init errors
+Interpreter started
+> Global context initialized
+Executed in 0.0 secs. 
+> = ()
+Executed in 0.005 secs. 
+> = ()
+Executed in 0.001 secs. 
+> = ()
+Executed in 0.001 secs. 
+> = mk_Dictionary({mk_token(1)}, {mk_token(1) |-> <Review>}, {mk_token(1) |-> 2}, {}, {|->})
+Executed in 0.0 secs. 
+> Error 4071: Precondition failure: pre_AddWord in 'DEFAULT' (lab07_spec.vdmsl) at line 61:26
+61:    pre w not in set saved and card saved < MAX_WORDS
+MainThread> Runtime: Error 4071: Precondition failure: pre_AddWord in 'DEFAULT' (lab07_spec.vdmsl) at line 61:26
+> Bye

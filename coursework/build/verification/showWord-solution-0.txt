@@ -1,0 +1,22 @@
+---Trace---
+------State 0 (loop)-------
+univ={Learning$0, Review$0, Relearning$0, ReviewCard$0, KnownWord$0, SavedWord$0, -16, -15, -14, -13, -12, -11, -10, -9, -8, -7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15}
+Int={-16, -15, -14, -13, -12, -11, -10, -9, -8, -7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15}
+seq/Int={0, 1, 2}
+String={}
+none={}
+this/Learning={Learning$0}
+this/Review={Review$0}
+this/Relearning={Relearning$0}
+this/Phase={Learning$0, Review$0, Relearning$0}
+this/ReviewCard={ReviewCard$0}
+this/ReviewCard<:phase={ReviewCard$0->Relearning$0}
+this/ReviewCard<:repetitions={ReviewCard$0->8}
+this/KnownWord={KnownWord$0}
+this/SavedWord={SavedWord$0}
+this/SavedWord<:schedule={SavedWord$0->ReviewCard$0}
+this/SavedWord<:marked={SavedWord$0->KnownWord$0}
+this/User={}
+this/User<:known={}
+skolem $showWord_w={SavedWord$0}
+

@@ -1,0 +1,80 @@
+@startuml
+' Остаточна діаграма розгортання (курсова робота, МАПЗ). Походить з ЛР3.
+' Цільове розгортання продукту за ADR-001: один сервер застосунку (модульний моноліт)
+' і один сервер бази даних. Навчальний модуль коду розгортається тими самими двома
+' контейнерами app і db (docker-compose.yml, конвеєр GitLab, правило У13).
+' Камінський Олексій Дмитрович, група ВТ-23-2
+
+skinparam defaultFontName "Helvetica"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam ArrowFontSize 11
+skinparam node {
+  BackgroundColor #F7FAFC
+  BorderColor #33668E
+  FontStyle bold
+}
+skinparam artifact {
+  BackgroundColor #FEFEFE
+  BorderColor #33668E
+}
+skinparam database {
+  BackgroundColor #EDF3EE
+  BorderColor #4C7A54
+}
+skinparam note {
+  BackgroundColor #FFFDF2
+  BorderColor #C9B47A
+}
+
+node "**Вузол 1.** Браузер користувача\n<<пристрій>> Chrome, Manifest V3" as Client {
+  artifact "background.js\n<<службовий воркер>>" as A1
+  artifact "content.js\n<<оверлей>>" as A2
+  artifact "main-world.js\n<<світ сторінки>>" as A3
+  artifact "Сторінка вебзастосунку\n<<React-бандл>>" as A5
+  database "browser.storage.local" as A6
+}
+
+node "**Вузол 2.** Проксі-сервер\n<<сервер>> Caddy" as Proxy {
+  artifact "Конфігурація сайту\nTLS, проксі на :8080" as B1
+}
+
+node "**Вузол 3.** Сервер застосунку\n<<сервер>> Linux, Docker" as App {
+  node "app\n<<контейнер>>\neclipse-temurin:21-jre-alpine" as AppC {
+    artifact "vocabulary-review-1.0.0.jar\n(LearningModule, GET /health)" as C1
+  }
+  artifact ".env\nсекрети лише як змінні середовища" as C3
+}
+
+node "**Вузол 4.** Сервер бази даних\n<<сервер>> Docker" as Db {
+  node "db\n<<контейнер>>\npgvector/pgvector:pg17" as DbC {
+    database "PostgreSQL 17 + pgvector\nтом dbdata" as D1
+  }
+}
+
+node "**Вузол 5.** Інфраструктура YouTube\n<<зовнішня система>>" as YT {
+  artifact "Доріжки субтитрів\ntimedtext (json3)" as E2
+}
+
+node "**Вузол 6.** Платформи зовнішніх сервісів\n<<зовнішні системи>>" as Ext {
+  artifact "API сервісу ШІ" as F1
+  artifact "API сервісу перекладу" as F2
+  artifact "API платіжного провайдера" as F3
+  artifact "API провайдера авторизації" as F4
+  artifact "API поштового сервісу" as F5
+}
+
+Client -down-> Proxy : **HTTPS 443**\nREST/JSON
+Proxy -down-> App : **HTTP 8080**
+App -down-> Db : **TCP 5432**\nPostgreSQL
+Client -right-> YT : **HTTPS 443**\ntimedtext json3
+App -left-> Ext : **HTTPS 443**\nREST/JSON
+Ext -up-> Proxy : **HTTPS 443**\nвебхук підписки, redirect-URI
+
+note bottom of Db
+  У навчальному розгортанні вузли 3 і 4
+  суміщено на одному хості Docker
+  (docker-compose.yml: app depends_on db
+  service_healthy); у конвеєрі – docker:dind.
+end note
+@enduml

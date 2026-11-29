@@ -1,0 +1,482 @@
+@startuml
+' Остаточна діаграма класів (курсова робота, МАПЗ)
+' Система «Півот»: вебсервіс і браузерне розширення для вивчення іноземних мов
+' на основі контенту користувача. Походить з ЛР2; зміни описано в журналі змін (розділ 3.5).
+' Ідентифікатори латиницею, як у коді (glossary.md); пояснення українською.
+' Камінський Олексій Дмитрович, група ВТ-23-2
+
+skinparam defaultFontName "Helvetica"
+skinparam defaultFontSize 14
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam ArrowFontSize 12
+skinparam nodesep 20
+skinparam ranksep 50
+skinparam class {
+  BackgroundColor #FEFEFE
+  BorderColor #33668E
+  ArrowColor #33668E
+}
+skinparam package {
+  BackgroundColor #F7FAFC
+  BorderColor #9AB3C6
+  FontStyle bold
+}
+skinparam interface {
+  BackgroundColor #FFF8EC
+  BorderColor #B07A28
+}
+skinparam note {
+  BackgroundColor #FFFDF2
+  BorderColor #C9B47A
+}
+
+' =====================================================================
+' Пакет account: акаунт і доступ
+' =====================================================================
+package "account: акаунт і доступ" as account {
+
+  class User {
+    - id: UUID
+    + email: Email
+    + name: String
+    - emailConfirmed: Boolean
+    - created: DateTime
+    + plan(): Plan
+    + knownProfile(language: LanguageCode): Set<KnownWord>
+    + exportData(): Archive
+  }
+
+  class UserSetting {
+    - id: UUID
+    + {field} key: String(64)
+    + value: JSON
+    - updated: DateTime
+    + set(key: String, value: JSON): void
+    + isSecret(): Boolean
+  }
+
+  class Subscription {
+    - id: UUID
+    + provider: String
+    + externalId: String
+    + status: SubscriptionStatus
+    + periodEnd: DateTime
+    + isActive(): Boolean
+    + isTrial(): Boolean
+    + ceiling(kind: UsageKind): Int
+  }
+
+  class UsageCounter {
+    + day: Date {id}
+    + kind: UsageKind {id}
+    + count: Int
+    + charge(n: Int): void
+    + remaining(plan: Plan): Int
+    + resetIn(): Duration
+  }
+}
+
+' =====================================================================
+' Пакет materials: матеріали користувача
+' =====================================================================
+package "materials: матеріали користувача" as materials {
+
+  abstract class Material {
+    # id: UUID
+    + title: String
+    + contentLanguage: LanguageCode
+    + clarity: Real
+    - frequencyMap: Map<String,Int>
+    - tokenCount: Int
+    + recalcClarity(profile: Set<KnownWord>): Real
+    + readingPosition(): Progress
+    + {abstract} textSource(): Iterable<Utterance>
+  }
+
+  class Video {
+    + platform: Platform
+    + externalId: String
+    + durationMs: Long
+    + lastPositionMs: Long
+    + textSource(): Iterable<Utterance>
+    + linkToMoment(ms: Long): URL
+  }
+
+  class Document {
+    + format: DocumentFormat
+    - content: Text
+    - pageStarts: Int[]
+    + fingerprint: SHA256
+    + currentPage: Int
+    + pageUnit: PageUnit
+    + textSource(): Iterable<Utterance>
+    + page(n: Int): Text
+    + changeLanguage(code: LanguageCode): void
+  }
+}
+
+' =====================================================================
+' Пакет learning: словник, профіль лексики й повторення
+' =====================================================================
+package "learning: словник і повторення" as learning {
+
+  class Dictionary {
+    + {static} MAX_WORDS: Int = 100
+    - ownerId: UUID
+    + /wordCount: Int
+    + addWord(word: SavedWord): void
+    + removeWord(word: SavedWord): void
+    + size(): Int
+    + remainingSlots(): Int
+  }
+
+  class SavedWord {
+    - id: UUID
+    + word: String
+    + translation: String
+    + context: String
+    + sourceLanguage: LanguageCode
+    + targetLanguage: LanguageCode
+    - {field} vector: Vector(768)
+    + {static} create(word: String, translation: String, context: String, sourceLanguage: LanguageCode, targetLanguage: LanguageCode, clock: Clock): SavedWord
+    + pronounce(accent: Accent): Audio
+    + similarByMeaning(n: Int): List<SavedWord>
+    + attachToTopic(topic: VocabularyTopic): void
+    + countAsFamiliar(): KnownWord
+    + markKnown(): KnownWord
+    + remove(): void
+  }
+
+  class VocabularyTopic {
+    - id: UUID
+    + name: String
+    + icon: String
+    + service: Boolean
+    - opened: DateTime
+    + progress(): Real
+    + newCount(): Int
+    + rename(name: String): void
+  }
+
+  class KnownWord {
+    - id: UUID
+    + word: String
+    + language: LanguageCode
+    + origin: Origin
+    - added: DateTime
+    + cancel(): void
+    + isDerived(): Boolean
+  }
+
+  class ReviewCard {
+    - id: UUID
+    - state: ReviewState
+    + nextDue: DateTime
+    + stability: Real
+    + difficulty: Real
+    + repetitions: Int
+    + lapses: Int
+    + lastReview: DateTime [0..1]
+    + remainingTime: Duration [0..1]
+    + state(): ReviewState
+    + applyAnswer(result: ExerciseResult): void
+    + timeElapsed(): void
+    + isOverdue(): Boolean
+    + nextInterval(): Duration
+    + shortStep(grade: Grade): Duration
+    + markKnown(): void
+    + remove(): void
+    + postpone(): void
+    + resume(): void
+  }
+
+  class LevelAssessment {
+    - id: UUID
+    + language: LanguageCode
+    + vocabularySize: Int
+    + cefr: String
+    - completed: DateTime
+    + error(): Int
+    + derivedKnown(corpus: FrequencyCorpus): List<String>
+    + dynamics(): Delta
+  }
+}
+
+' =====================================================================
+' Пакет reference: спільні довідники без власника
+' =====================================================================
+package "reference: спільні довідники без власника" as reference {
+
+  class Transcript {
+    - id: UUID
+    + platform: Platform
+    + videoId: String
+    + language: LanguageCode
+    + utterances: Utterance[]
+    + utteranceCount: Int
+    + provider: String
+    + utteranceAt(ms: Long): Utterance
+    + fingerprint(): SHA256
+    + translate(target: LanguageCode): Transcript
+  }
+
+  class RecognitionJob {
+    - id: UUID
+    + platform: Platform
+    + videoId: String
+    + state: JobState
+    - stage: String
+    + attempts: Int
+    + audioDurationMs: Long
+    + advance(state: JobState): void
+    + isDone(): Boolean
+    + failureReason(): String
+  }
+
+  class TranslationCache {
+    - key: SHA256
+    + sourceLanguage: LanguageCode
+    + targetLanguage: LanguageCode
+    + translations: String[]
+    + lineCount: Int
+    + provider: String
+    + find(key: SHA256): String[]
+    + save(key: SHA256, translations: String[]): void
+    + isPartial(): Boolean
+  }
+
+  class ExplanationCache {
+    - key: SHA256
+    + kind: ExplanationKind
+    + query: String
+    + response: JSON
+    + provider: String
+    - lastUsed: DateTime
+    + find(key: SHA256): JSON
+    + save(key: SHA256, response: JSON): void
+    + isStale(): Boolean
+  }
+
+  class TrackRetelling {
+    - key: SHA256
+    + title: String
+    + retelling: JSON
+    + lineCount: Int
+    + lines(): List<String>
+    + matches(t: Transcript): Boolean
+  }
+
+  class DictionaryEntry {
+    - id: UUID
+    + lemma: String
+    + languagePair: String
+    + importance: Real
+    + meanings: Meaning[]
+    + mainTranslations(n: Int): List<String>
+    + forAnyForm(form: String): Boolean
+  }
+}
+
+' =====================================================================
+' Пакет sources: точки підстановки джерел і парсерів
+' =====================================================================
+package "sources: підстановка джерел і парсерів" as sources {
+
+  interface SubtitleSource {
+    + findPlayer(): Player
+    + observeNavigation(handler: Handler): void
+    + hideNativeSubtitles(flag: Boolean): void
+    + fetchTrack(): Transcript
+    + buildWordSource(positionMs: Long): WordSource
+    + panelLayout(): PanelLayout
+  }
+
+  class YouTubeSubtitleSource {
+    - videoId: String
+    - timedtextUrl: URL
+    - autoGenerated: Boolean
+    - playerElement: Player
+    + fetchTrack(): Transcript
+    + hideNativeSubtitles(flag: Boolean): void
+    + acceptTrack(json: JSON): Transcript
+    .. решта операцій інтерфейсу ..
+  }
+
+  class SubtitleSourceFactory {
+    - registry: Map<Platform,Type>
+    - defaultPlatform: Platform
+    - active: SubtitleSource
+    + create(platform: Platform): SubtitleSource
+    + register(platform: Platform, type: Type): void
+  }
+
+  interface DocumentParser {
+    + supports(format: DocumentFormat): Boolean
+    + parse(file: File): Document
+    + splitIntoPages(text: Text): Int[]
+    + detectLanguage(text: Text): LanguageCode
+  }
+
+  class PdfParser {
+    - maxSizeMb: Int
+    - hasTextLayer: Boolean
+    - originalPageBounds: Int[]
+    + parse(file: File): Document
+    + splitIntoPages(text: Text): Int[]
+    .. решта операцій інтерфейсу ..
+  }
+}
+
+' =====================================================================
+' Пакет common: перелічувані типи (оголошено зі значеннями)
+' =====================================================================
+package "common: перелічувані типи" as common {
+  enum ReviewState {
+    NEW
+    WAITING
+    DUE
+    REVIEW
+    RELEARNING
+    POSTPONED
+    REMOVED
+  }
+  enum Grade {
+    AGAIN
+    HARD
+    GOOD
+    EASY
+  }
+  enum Plan {
+    BASE
+    SUBSCRIPTION
+  }
+  enum SubscriptionStatus {
+    TRIAL
+    ACTIVE
+    EXPIRED
+    CANCELED
+  }
+  enum UsageKind {
+    TRANSLATION
+    EXPLANATION
+    SENTENCE_ANALYSIS
+    SUMMARY
+    TRANSCRIPTION
+    UPLOAD
+  }
+  enum Origin {
+    MARKED
+    DERIVED
+  }
+  enum Platform {
+    YOUTUBE
+    DOCUMENT
+  }
+  enum JobState {
+    QUEUED
+    AUDIO
+    MODEL
+    SAVING
+    DONE
+    FAILED
+  }
+  enum DocumentFormat {
+    PDF
+    EPUB
+    DOCX
+    FB2
+    TXT
+    MD
+    ARTICLE_HTML
+  }
+  enum PageUnit {
+    ORIGINAL_PAGE
+    CHARACTERS
+    PARAGRAPH
+  }
+  enum ExplanationKind {
+    WORD_IN_CONTEXT
+    SENTENCE_STRUCTURE
+  }
+  enum Accent {
+    AMERICAN
+    BRITISH
+  }
+}
+
+' =====================================================================
+' Узагальнення й реалізація
+' =====================================================================
+Material <|-- Video
+Material <|-- Document
+SubtitleSource <|.. YouTubeSubtitleSource
+DocumentParser <|.. PdfParser
+
+' =====================================================================
+' Композиція: спільний життєвий цикл з акаунтом
+' =====================================================================
+User "0..1" *-- "1..*" UserSetting : settings
+User "1" *-- "0..1" Subscription : subscription
+User "1" *-- "0..*" UsageCounter : counters
+User "0..1" *-- "0..*" Material : materials
+User "1" *-- "1" Dictionary : dictionary
+User "1" *-- "0..*" VocabularyTopic : topics
+User "0..1" *-- "0..*" KnownWord : knownWords
+User "0..1" *-- "0..*" LevelAssessment : assessments
+Dictionary "1" *-- "0..*" SavedWord : words
+SavedWord "1" *-- "0..1" ReviewCard : schedule
+
+' =====================================================================
+' Агрегація: частина не належить цьому цілому як композит
+' =====================================================================
+Material "1" o-- "0..*" SavedWord : source
+VocabularyTopic "0..1" o-- "0..*" SavedWord : grouped
+
+' =====================================================================
+' Асоціації з кратністю
+' =====================================================================
+Video "0..*" -- "0..1" Transcript : track >
+Video "0..*" -- "0..1" RecognitionJob : recognition >
+Transcript "1" -- "0..*" TranslationCache : translations >
+Transcript "1" -- "0..1" TrackRetelling : retelling >
+SavedWord "0..*" -- "0..1" DictionaryEntry : entry >
+SavedWord "0..*" -- "0..1" ExplanationCache : explanation >
+SavedWord "0..1" -- "0..1" KnownWord : known >
+LevelAssessment "0..1" -- "0..*" KnownWord : replenishes >
+
+' =====================================================================
+' Залежності
+' =====================================================================
+Video ..> SubtitleSource : reads track via >
+SubtitleSourceFactory ..> SubtitleSource : <<create>>
+DocumentParser ..> Document : <<create>>
+ReviewCard ..> ReviewState
+ReviewCard ..> Grade
+
+note right of Dictionary
+  Ліміт MAX_WORDS = 100 є **передумовою**
+  addWord(), а не інваріантом: кратність
+  words лишається 0..* (журнал змін № 3, 4).
+end note
+
+note right of ReviewCard
+  Стани – значення ReviewState.
+  NEW: рядка розписання ще немає.
+  POSTPONED і T13, T14 реалізовано
+  в навчальному модулі коду, у продукті
+  «Півот» їх немає (журнал змін № 14).
+end note
+
+note top of reference
+  Шість класів **навмисно без звʼязку з User**:
+  ключ – вміст або ідентифікатор ролика,
+  тому «хто дивився» з них не дізнатися.
+end note
+
+note bottom of UsageCounter
+  Технічного id немає: рядок ідентифікується
+  парою day + kind у межах власника ({id}).
+end note
+@enduml

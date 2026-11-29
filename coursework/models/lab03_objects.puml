@@ -1,0 +1,122 @@
+@startuml
+' Остаточна діаграма обʼєктів (курсова робота, МАПЗ)
+' Система «Півот». Походить з ЛР3; класи й атрибути – за остаточною діаграмою класів.
+' Знімок стану: 8 жовтня 2026 р., 18:42 (Київ). Ілюструє інваріант схеми Dictionary (розділ 3.1):
+' dom phase ⊆ saved, dom marked ⊆ saved, ran marked ⊆ known.
+' Камінський Олексій Дмитрович, група ВТ-23-2
+
+skinparam defaultFontName "Helvetica"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam ArrowFontSize 11
+skinparam object {
+  BackgroundColor #FEFEFE
+  BorderColor #33668E
+  ArrowColor #33668E
+}
+skinparam note {
+  BackgroundColor #FFFDF2
+  BorderColor #C9B47A
+}
+
+object "olena : User" as u {
+  id = "3f2a91c4-7d10-4b88-9a52-0e41cc73b2f1"
+  email = "o.kravets@example.com"
+  name = "Олена Кравець"
+  emailConfirmed = true
+  created = "2026-08-19 09:14"
+}
+
+object "olenaDict : Dictionary" as d {
+  MAX_WORDS = 100
+  wordCount = 2
+}
+
+object "tedTalk : Video" as v {
+  id = "b71c5e02-3344-49ad-8f6c-2a9d5b1e7740"
+  title = "Do schools kill creativity?"
+  contentLanguage = "en"
+  platform = YOUTUBE
+  externalId = "iG9CE55wbtY"
+  durationMs = 1151000
+  lastPositionMs = 712400
+  clarity = 0.78
+}
+
+object "trackEn : Transcript" as t {
+  id = "c08f44b1-91de-4c37-b2aa-6f5519d0ec33"
+  platform = YOUTUBE
+  videoId = "iG9CE55wbtY"
+  language = "en"
+  utteranceCount = 412
+  provider = "gemini"
+}
+
+object "creativity : SavedWord" as w1 {
+  id = "5d9e1a77-0c62-4f15-b840-77ab3c9f1d0e"
+  word = "creativity"
+  translation = "творчість"
+  context = "Every education system treats creativity as a secondary skill."
+  sourceLanguage = "en"
+  targetLanguage = "uk"
+}
+
+object "stigmatize : SavedWord" as w2 {
+  id = "a2c74f30-6b19-42de-9c05-1e8f06b4aa92"
+  word = "to stigmatize"
+  translation = "таврувати"
+  context = "Children stop taking chances once mistakes are stigmatized."
+  sourceLanguage = "en"
+  targetLanguage = "uk"
+}
+
+object "card1 : ReviewCard" as r1 {
+  state = REVIEW
+  nextDue = "2026-10-15 07:30"
+  stability = 12.4
+  difficulty = 5.1
+  repetitions = 4
+  lapses = 0
+}
+
+object "card2 : ReviewCard" as r2 {
+  state = WAITING
+  nextDue = "2026-10-08 20:10"
+  stability = 0.9
+  difficulty = 7.3
+  repetitions = 1
+  lapses = 0
+}
+
+object "creativityKnown : KnownWord" as k1 {
+  word = "creativity"
+  language = "en"
+  origin = MARKED
+  added = "2026-10-08 18:40"
+}
+
+u -- d : dictionary\n(1 – 1)
+u -- v : materials\n(0..1 – 0..*)
+u -- k1 : knownWords\n(0..1 – 0..*)
+d -- w1 : words\n(1 – 0..*)
+d -- w2 : words\n(1 – 0..*)
+v -- t : track\n(0..* – 0..1)
+v -- w1 : source\n(1 – 0..*)
+v -- w2 : source\n(1 – 0..*)
+w1 -- r1 : schedule\n(1 – 0..1)
+w2 -- r2 : schedule\n(1 – 0..1)
+w1 -- k1 : known\n(0..1 – 0..1)
+
+note right of t
+  Transcript не має лінка до User:
+  спільний довідник із ключем
+  «платформа + videoId».
+end note
+
+note bottom of d
+  wordCount = 2 < MAX_WORDS: addWord() ще дозволено.
+  Кожне слово з розписанням є в words (dom phase ⊆ saved);
+  creativity позначено відомим, і його KnownWord
+  є серед knownWords власника (ran marked ⊆ known).
+end note
+@enduml

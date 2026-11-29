@@ -1,0 +1,34 @@
+@startuml
+' Остаточна C4-діаграма компонентів (модулів) сервера (курсова робота, МАПЗ). Походить з ЛР9.
+' Зміна після ЛР9: модуль 8 розділено на 8а, 8б, 8в (пропозиція 1 ЛР9, журнал змін № 11).
+' Ca, Ce, I пораховано за стрілками між модулями (без бази й зовнішніх систем).
+!include <C4/C4_Component>
+title Діаграма компонентів (C4, рівень 3): модулі сервера вебзастосунку
+LAYOUT_TOP_DOWN()
+HIDE_STEREOTYPE()
+
+Container_Boundary(server, "Сервер вебзастосунку (модульний моноліт)") {
+  Component(web, "3. WebUI", "Модуль", "Сторінки й бандл\nCa = 0, Ce = 1, I = 1,00")
+  Component(api, "4. ApiGateway", "Модуль", "Єдина точка входу, сесії, права\nCa = 1, Ce = 4, I = 0,80")
+  Component(plans, "5. PlansModule", "Модуль", "Підписка, денні ліміти\nCa = 1, Ce = 1, I = 0,50")
+  Component(learn, "6. LearningModule", "Модуль", "Словник, повторення\nCa = 1, Ce = 1, I = 0,50")
+  Component(content, "7. ContentModule", "Модуль", "Доріжки, переклад, статті\nCa = 1, Ce = 1, I = 0,50")
+  Component(ai, "8а. AiTranslationGateway", "Модуль", "Сервіс ШІ, сервіс перекладу\nCa = 2, Ce = 0, I = 0,00")
+  Component(bill, "8б. BillingMailGateway", "Модуль", "Платіжний провайдер, пошта\nCa = 1, Ce = 0, I = 0,00")
+  Component(auth, "8в. AuthGateway", "Модуль", "Провайдер авторизації\nCa = 1, Ce = 0, I = 0,00")
+}
+ContainerDb(db, "Сховище даних", "PostgreSQL 17 + pgvector", "Не входить до підрахунку Ca і Ce")
+
+Rel(web, api, "Викликає API")
+Rel(api, plans, "Перевіряє ліміти")
+Rel(api, learn, "Передає запити навчання")
+Rel(api, content, "Передає запити контенту")
+Rel(api, auth, "Входить через провайдера")
+Rel(plans, bill, "Оплата, пошта")
+Rel(learn, ai, "Пояснення слів")
+Rel(content, ai, "Переклад доріжок")
+Rel(api, db, "Читає й записує", "SQL")
+Rel(plans, db, "Читає й записує", "SQL")
+Rel(learn, db, "Читає й записує", "SQL")
+Rel(content, db, "Читає й записує", "SQL")
+@enduml

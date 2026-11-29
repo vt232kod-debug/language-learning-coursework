@@ -1,0 +1,154 @@
+@startuml
+' Остаточна діаграма компонентів (курсова робота, МАПЗ). Походить з ЛР3.
+' Зміни: компонент 8 розділено на 8а, 8б, 8в (ADR-001, пропозиція 1 ЛР9);
+' додано інтерфейс адміністратора IAdminPlans (розбіжність ЛР9, рядок 2).
+' Угода: «--» біля провайдера інтерфейсу, «-(» біля споживача.
+' Камінський Олексій Дмитрович, група ВТ-23-2
+
+skinparam defaultFontName "Helvetica"
+skinparam defaultFontSize 14
+skinparam shadowing false
+skinparam componentStyle uml2
+skinparam nodesep 20
+skinparam ranksep 50
+skinparam ArrowFontSize 12
+skinparam component {
+  BackgroundColor #FEFEFE
+  BorderColor #33668E
+  ArrowColor #33668E
+}
+skinparam interface {
+  BackgroundColor #FFFFFF
+  BorderColor #33668E
+}
+skinparam database {
+  BackgroundColor #EDF3EE
+  BorderColor #4C7A54
+}
+skinparam cloud {
+  BackgroundColor #FBF4E8
+  BorderColor #B07A28
+}
+skinparam package {
+  BackgroundColor #F7FAFC
+  BorderColor #9AB3C6
+  FontStyle bold
+}
+skinparam note {
+  BackgroundColor #FFFDF2
+  BorderColor #C9B47A
+}
+
+actor "Зареєстрований\nкористувач" as Reg
+actor "Гість" as Guest
+actor "Адміністратор" as Admin
+
+package "Клієнт: браузерне розширення (Chrome, Manifest V3)" as CLIENT {
+  component "1. ExtensionOverlay" as Overlay
+  component "2. YouTubeSubtitleSource\n(адаптер платформи)" as YT
+  database "Локальне сховище\nбраузера" as Local
+}
+
+package "Сервер: вебзастосунок (модульний моноліт, ADR-001)" as SERVER {
+  component "3. WebUI" as Web
+  component "4. ApiGateway" as API
+  component "5. PlansModule" as Plans
+  component "6. LearningModule" as Learn
+  component "7. ContentModule" as Content
+  component "8а. AiTranslationGateway" as Ai
+  component "8б. BillingMailGateway" as Bill
+  component "8в. AuthGateway" as Auth
+}
+
+database "Сховище даних\nPostgreSQL 17 + pgvector" as DB
+
+cloud "Зовнішні системи" as Cloud {
+  component "Сервіс субтитрів YouTube" as CloudYT
+  component "Сервіс ШІ" as CloudAI
+  component "Сервіс перекладу" as CloudTr
+  component "Платіжний провайдер,\nпоштовий сервіс" as CloudPay
+  component "Провайдер авторизації" as CloudOAuth
+}
+
+interface "ISubtitleView" as IShow
+interface "IWordCard" as ICard
+interface "IUserScreens" as IScreens
+interface "IPublicPages" as IPublic
+interface "IAdminPlans" as IAdmin
+interface "ISubtitleSource" as ISub
+interface "ILocalStore" as ILocal
+interface "IExtensionBridge" as IBridge
+interface "IServiceApi" as IApi
+interface "IAuthentication" as IAuthn
+interface "IPlansLimits" as ILimits
+interface "ILearning" as ILearn
+interface "IContent" as IContent
+interface "IAiTranslation" as IAI
+interface "IBillingMail" as IPay
+interface "IExternalAuth" as IOAuth
+interface "IDataStore" as IStore
+
+Overlay -up- IShow
+Overlay -up- ICard
+Web -up- IScreens
+Web -up- IPublic
+Web -up- IAdmin
+Reg -down-( IShow
+Reg -down-( ICard
+Reg -down-( IScreens
+Guest -down-( IPublic
+Admin -down-( IAdmin
+
+YT -up- ISub
+Overlay -down-( ISub
+Local -up- ILocal
+Overlay -down-( ILocal
+Overlay -down- IBridge
+Web -up-( IBridge
+
+API -up- IApi
+Overlay -down-( IApi
+Web -down-( IApi
+API -up- IAuthn
+Web -down-( IAuthn
+
+Plans -up- ILimits
+API -down-( ILimits
+Learn -up- ILearn
+API -down-( ILearn
+Content -up- IContent
+API -down-( IContent
+
+Ai -up- IAI
+Learn -down-( IAI
+Content -down-( IAI
+Bill -up- IPay
+Plans -down-( IPay
+Auth -up- IOAuth
+API -down-( IOAuth
+
+DB -up- IStore
+API -down-( IStore
+Plans -down-( IStore
+Learn -down-( IStore
+Content -down-( IStore
+
+Reg -[hidden]right- Guest
+Guest -[hidden]right- Admin
+API -[hidden]down- Plans
+
+YT ..> CloudYT : <<use>> timedtext (json3)
+Ai ..> CloudAI : <<use>> HTTPS / REST
+Ai ..> CloudTr : <<use>> HTTPS / REST
+Bill ..> CloudPay : <<use>> HTTPS / вебхук
+Auth ..> CloudOAuth : <<use>> OAuth 2.0
+Learn ..> Content : <<use>> карта частот матеріалу
+
+note right of Learn
+  Класи пакета learning (Dictionary,
+  SavedWord, ReviewCard, KnownWord,
+  VocabularyTopic, LevelAssessment)
+  належать лише цьому компоненту (У4).
+  Реалізовано в коді курсової (Java 21).
+end note
+@enduml

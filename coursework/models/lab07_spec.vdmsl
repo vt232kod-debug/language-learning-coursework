@@ -1,0 +1,91 @@
+-- Остаточна специфікація VDM-SL (курсова робота, МАПЗ). Походить з ЛР7.
+-- Фрагмент модуля навчання: SavedWord, ReviewCard (стани – фази Learning, Review, Relearning), KnownWord.
+-- Ідентифікатори латиницею, як у діаграмах класів і станів та в коді (glossary.md).
+-- Стан New – відсутність запису в phase. Підстани Waiting і Due (час) та Postponed з історією H
+-- у специфікацію не входять: вони перевіряються тестами коду (розділ 4.3).
+-- Камінський Олексій Дмитрович, група ВТ-23-2
+
+values
+  MAX_WORDS : nat = 100
+
+types
+  WordId    = token;
+  KnownId = token;
+
+  -- «Нова» не є значенням: слово без запису в фаза вважається новим
+  Phase   = <Learning> | <Review> | <Relearning>;
+  Grade = <AGAIN> | <HARD> | <GOOD> | <EASY>;
+
+  -- тип з інваріантом: лічильник відповідей кожного розписання не менший за 1
+  Counter = nat
+  inv n == n >= 1;
+
+state Dictionary of
+  saved : set of WordId
+  phase      : map WordId to Phase
+  repetitions : map WordId to Counter
+  known    : set of KnownId
+  marked : inmap WordId to KnownId
+inv mk_Dictionary(sv, ph, rep, kn, mk) ==
+  dom ph subset sv
+  and dom rep = dom ph
+  and dom mk subset sv
+  and rng mk subset kn
+init s == s = mk_Dictionary({}, {|->}, {|->}, {}, {|->})
+end
+
+functions
+  -- явна функція: фаза після першої відповіді (перехід з «Нова»)
+  initialPhase : Grade -> Phase
+  initialPhase(g) ==
+    if g in set {<AGAIN>, <HARD>} then <Learning> else <Review>;
+
+  -- явна функція: перехід за діаграмою станів ЛР5, визначений для всіх 12 пар
+  nextPhase : Phase * Grade -> Phase
+  nextPhase(ph, g) ==
+    cases ph:
+      <Learning>      -> if g in set {<AGAIN>, <HARD>} then <Learning> else <Review>,
+      <Review>   -> if g = <AGAIN> then <Relearning> else <Review>,
+      <Relearning> -> if g in set {<AGAIN>, <HARD>} then <Relearning> else <Review>
+    end;
+
+  -- неявна функція: скільки слів ще можна додати до ліміту
+  remainingSlots(u : nat) m : int
+  post m = MAX_WORDS - u
+
+operations
+  -- передумова додавання: слова ще немає і ліміт не вичерпано (ліміт не є інваріантом)
+  AddWord : WordId ==> ()
+  AddWord(w) ==
+    saved := saved union {w}
+  pre w not in set saved and card saved < MAX_WORDS
+  post saved = saved~ union {w};
+
+  -- подія застосуватиВідповідь(): перша відповідь створює розписання, далі змінюється фаза
+  ApplyAnswer : WordId * Grade ==> ()
+  ApplyAnswer(w, g) ==
+    if w in set dom phase
+    then atomic (
+           phase := phase ++ {w |-> nextPhase(phase(w), g)};
+           repetitions := repetitions ++ {w |-> repetitions(w) + 1})
+    else atomic (
+           phase := phase ++ {w |-> initialPhase(g)};
+           repetitions := repetitions ++ {w |-> 1})
+  pre w in set saved
+  post (w in set dom phase~ =>
+          phase = phase~ ++ {w |-> nextPhase(phase~(w), g)}
+          and repetitions = repetitions~ ++ {w |-> repetitions~(w) + 1})
+       and (w not in set dom phase~ =>
+          phase = phase~ ++ {w |-> initialPhase(g)}
+          and repetitions = repetitions~ ++ {w |-> 1})
+       and saved = saved~;
+
+  -- внутрішній перехід позначитиВідомим(): нове ВідомеСлово, картка й розписання лишаються
+  MarkKnown (w : WordId) k : KnownId
+  ext rd saved : set of WordId
+      wr known    : set of KnownId
+      wr marked : inmap WordId to KnownId
+  pre w in set saved and w not in set dom marked
+  post k not in set known~
+       and known = known~ union {k}
+       and marked = marked~ munion {w |-> k}

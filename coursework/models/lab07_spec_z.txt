@@ -1,0 +1,171 @@
+Остаточна Z-специфікація (курсова робота, МАПЗ). Походить з ЛР7.
+Фрагмент модуля навчання: SavedWord, ReviewCard (фази Learning, Review, Relearning), KnownWord.
+Ідентифікатори латиницею, як у діаграмах і коді (glossary.md). Переходи – діаграма станів ReviewCard (T0-T12).
+Не моделюються: підстани Waiting і Due (виводяться з часу), стан Postponed та історія H
+(перевіряються тестами коду). Файл не перевірявся Z-інструментом; VDM-SL-версію перевірено VDMJ 4.7.0.
+Камінський Олексій Дмитрович, група ВТ-23-2.
+
+== Базові типи ==
+[SAVEDWORD, KNOWNWORD]
+
+== Вільні типи ==
+Стан New не є значенням: це слово без запису в `phase`.
+PHASE ::= Learning | Review | Relearning
+GRADE ::= AGAIN | HARD | GOOD | EASY
+REPORT ::= success | unknownWord | alreadyMarked
+
+== Константа ==
+│ maxWords : ℕ
+├──────────────────
+│ maxWords = 100
+
+== Функції переходів (діаграма станів ReviewCard) ==
+│ initialPhase : GRADE → PHASE
+│ nextPhase  : (PHASE × GRADE) → PHASE
+├──────────────────────────────────────────────────────────
+│ initialPhase = {AGAIN ↦ Learning, HARD ↦ Learning,
+│                  GOOD ↦ Review, EASY ↦ Review}
+│ nextPhase = {
+│   (Learning, AGAIN) ↦ Learning,      (Learning, HARD) ↦ Learning,
+│   (Learning, GOOD) ↦ Review,    (Learning, EASY) ↦ Review,
+│   (Review, AGAIN) ↦ Relearning, (Review, HARD) ↦ Review,
+│   (Review, GOOD) ↦ Review, (Review, EASY) ↦ Review,
+│   (Relearning, AGAIN) ↦ Relearning, (Relearning, HARD) ↦ Relearning,
+│   (Relearning, GOOD) ↦ Review, (Relearning, EASY) ↦ Review }
+
+== Схема стану ==
+Ліміт maxWords тут не інваріант, а передумова операції AddWord (T0).
+┌─ Dictionary ────────────────────────────────────────────────
+│ saved : ℙ SAVEDWORD
+│ phase      : SAVEDWORD ⇸ PHASE
+│ repetitions : SAVEDWORD ⇸ ℕ
+│ known    : ℙ KNOWNWORD
+│ marked : SAVEDWORD ⤔ KNOWNWORD
+├──────────────────────────────────────────────────────────
+│ dom phase ⊆ saved
+│ dom repetitions = dom phase
+│ ∀ w : dom repetitions • repetitions w ≥ 1
+│ dom marked ⊆ saved
+│ ran marked ⊆ known
+└──────────────────────────────────────────────────────────
+
+== Початковий стан ==
+┌─ InitDictionary ─────────────────────────────────────────
+│ Dictionary'
+├──────────────────────────────────────────────────────────
+│ saved' = ∅ ∧ phase' = ∅ ∧ repetitions' = ∅
+│ known' = ∅ ∧ marked' = ∅
+└──────────────────────────────────────────────────────────
+
+== Операція 1 (Δ): додати слово до словника, перехід T0 ==
+┌─ AddWord ────────────────────────────────────────────
+│ ΔDictionary
+│ w? : SAVEDWORD
+├──────────────────────────────────────────────────────────
+│ w? ∉ saved
+│ #saved < maxWords
+│ saved' = saved ∪ {w?}
+│ phase' = phase ∧ repetitions' = repetitions
+│ known' = known ∧ marked' = marked
+└──────────────────────────────────────────────────────────
+
+== Операція 2 (Δ): перша відповідь, переходи T1, T2: New → Learning або Review ==
+┌─ FirstAnswer ─────────────────────────────────────────
+│ ΔDictionary
+│ w? : SAVEDWORD
+│ g? : GRADE
+├──────────────────────────────────────────────────────────
+│ w? ∈ saved
+│ w? ∉ dom phase
+│ phase' = phase ∪ {w? ↦ initialPhase g?}
+│ repetitions' = repetitions ∪ {w? ↦ 1}
+│ saved' = saved
+│ known' = known ∧ marked' = marked
+└──────────────────────────────────────────────────────────
+
+== Операція 3 (Δ): наступна відповідь, переходи T4-T10 між Learning, Review, Relearning ==
+┌─ NextAnswer ──────────────────────────────────────
+│ ΔDictionary
+│ w? : SAVEDWORD
+│ g? : GRADE
+├──────────────────────────────────────────────────────────
+│ w? ∈ dom phase
+│ phase' = phase ⊕ {w? ↦ nextPhase (phase w?, g?)}
+│ repetitions' = repetitions ⊕ {w? ↦ repetitions w? + 1}
+│ saved' = saved
+│ known' = known ∧ marked' = marked
+└──────────────────────────────────────────────────────────
+
+ApplyAnswer ≙ FirstAnswer ∨ NextAnswer
+
+== Операція 4 (Δ): позначити слово відомим, внутрішній перехід T11 markKnown() ==
+Картка й розписання лишаються, створюється новий запис KnownWord (вихід k!).
+┌─ MarkKnown ───────────────────────────────────────
+│ ΔDictionary
+│ w? : SAVEDWORD
+│ k! : KNOWNWORD
+├──────────────────────────────────────────────────────────
+│ w? ∈ saved
+│ w? ∉ dom marked
+│ k! ∉ known
+│ known' = known ∪ {k!}
+│ marked' = marked ∪ {w? ↦ k!}
+│ saved' = saved
+│ phase' = phase ∧ repetitions' = repetitions
+└──────────────────────────────────────────────────────────
+
+== Операція 5 (Δ): видалити слово, перехід T12 remove() до кінцевого стану ==
+Розписання вилучається разом зі словом, KnownWord лишається (його власник User).
+┌─ RemoveWord ──────────────────────────────────────────
+│ ΔDictionary
+│ w? : SAVEDWORD
+├──────────────────────────────────────────────────────────
+│ w? ∈ saved
+│ saved' = saved ∖ {w?}
+│ phase' = {w?} ⩤ phase
+│ repetitions' = {w?} ⩤ repetitions
+│ marked' = {w?} ⩤ marked
+│ known' = known
+└──────────────────────────────────────────────────────────
+
+== Запит 1 (Ξ): фаза слова ==
+┌─ WordPhase ──────────────────────────────────────────────
+│ ΞDictionary
+│ w? : SAVEDWORD
+│ p! : PHASE
+├──────────────────────────────────────────────────────────
+│ w? ∈ dom phase
+│ p! = phase w?
+└──────────────────────────────────────────────────────────
+
+== Запит 2 (Ξ): скільки місць лишилось до ліміту ==
+┌─ RemainingSlots ────────────────────────────────────────
+│ ΞDictionary
+│ m! : ℤ
+├──────────────────────────────────────────────────────────
+│ m! = maxWords − #saved
+└──────────────────────────────────────────────────────────
+
+== Повна операція для MarkKnown: дві помилкові ситуації ==
+┌─ Success ──────────────────┐   ┌─ UnknownWord ─────────────────────────
+│ r! : REPORT           │   │ ΞDictionary
+├──────────────────────────┤   │ w? : SAVEDWORD
+│ r! = success               │   │ r! : REPORT
+└──────────────────────────┘   ├─────────────────────────────────────────
+                               │ w? ∉ saved
+                               │ r! = unknownWord
+                               └─────────────────────────────────────────
+┌─ AlreadyMarked ───────────────────────────────────────────
+│ ΞDictionary
+│ w? : SAVEDWORD
+│ r! : REPORT
+├──────────────────────────────────────────────────────────
+│ w? ∈ dom marked
+│ r! = alreadyMarked
+└──────────────────────────────────────────────────────────
+
+MarkKnownTotal ≙ (MarkKnown ∧ Success) ∨ UnknownWord ∨ AlreadyMarked
+
+Помилки взаємовиключні: у UnknownWord w? ∉ saved, а в AlreadyMarked
+w? ∈ dom marked ⊆ saved. Разом із успіхом вони вичерпують усі
+випадки для w? : SAVEDWORD. У помилкових випадках стан не змінюється (Ξ).

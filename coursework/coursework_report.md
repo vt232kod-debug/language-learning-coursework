@@ -2,7 +2,7 @@
 
 **Тема:** Вебсервіс і браузерне розширення для вивчення іноземних мов на основі контенту користувача
 **Студент:** Камінський Олексій Дмитрович, ВТ-23-2 · **Керівник:** Власенко О. В.
-**Репозиторій курсової:** https://github.com/vt232kod-debug/language-learning-coursework (тека `coursework/`) · **Лабораторні роботи:** https://github.com/vt232kod-debug/software-modeling · **Репозиторій коду:** https://git.ztu.edu.ua/vt232_kod/mapz-lab11 · **Коміт:** 724176c · **Конвеєр:** #— (очікує runner)
+**Репозиторій курсової:** https://github.com/vt232kod-debug/language-learning-coursework (тека `coursework/`) · **Лабораторні роботи:** https://github.com/vt232kod-debug/software-modeling · **Репозиторій коду:** https://git.ztu.edu.ua/vt232_kod/mapz-lab11 · **Коміт:** 724176c · **Конвеєр:** #9940
 
 ## Реферат
 
@@ -3746,7 +3746,7 @@ public void addWord(SavedWord word) {
 
 Відповідність діаграмі розгортання (правило У13): вузол 3 → сервіс `app`, вузол 4 → сервіс `db`, шлях «TCP 5432» → мережа compose, шлях «HTTP 8080» → `EXPOSE 8080` і порт сервісу; конвеєр перевіряє кожен вузол: build збирає артефакт вузла 3, deploy піднімає обидва вузли й перевіряє працездатність.
 
-Конвеєр останнього коміту: коміт `724176c` надіслано на git.ztu.edu.ua 29.11.2026; конвеєр для нього очікує runner-а (власний runner, на якому виконувався конвеєр ЛР11, після здачі вимкнено). Команди всіх трьох етапів виконано локально (журнал `build/verification/deploy_smoke_local.txt`): `mvn -B verify` — 89 тестів, 0 збоїв, покриття 38,1 %; `docker compose up -d --build --wait` — обидва контейнери в стані healthy; `GET /health` повернув `{"status":"UP"}`; `docker compose down -v` прибрав контейнери й том. Попередній конвеєр проєкту, #9812 для коміту `7f522602` (ЛР11), завершився успішно на всіх трьох етапах.
+Конвеєр останнього коміту: #9940 для коміту `724176c` (гілка `main`, 29.11.2026) завершився успішно: етапи build, test і deploy зелені; виконано на власному runner-і з виконавцем Docker, привілейований режим мала лише служба `docker:27-dind`. Ті самі команди перед цим виконано й локально (журнал `build/verification/deploy_smoke_local.txt`): 89 тестів, 0 збоїв, покриття 38,1 %; обидва контейнери healthy; `GET /health` повернув `{"status":"UP"}`.
 
 ### 4.5. Наскрізна простежуваність «вимога → модель → код → тест → конвеєр»
 
@@ -3846,7 +3846,7 @@ public void addWord(SavedWord word) {
 
 ## Додаток А. Файли репозиторію
 
-Репозиторій курсової: https://github.com/vt232kod-debug/language-learning-coursework. Лабораторні роботи 1–11 у тому вигляді, в якому їх здано: https://github.com/vt232kod-debug/software-modeling. Проєкт коду: https://git.ztu.edu.ua/vt232_kod/mapz-lab11, гілка `main`, коміт 724176c, конвеєр #— (очікує runner).
+Репозиторій курсової: https://github.com/vt232kod-debug/language-learning-coursework. Лабораторні роботи 1–11 у тому вигляді, в якому їх здано: https://github.com/vt232kod-debug/software-modeling. Проєкт коду: https://git.ztu.edu.ua/vt232_kod/mapz-lab11, гілка `main`, коміт 724176c, конвеєр #9940.
 
 | Файл | Зміст | Розділ |
 |---|---|---|

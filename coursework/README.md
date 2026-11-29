@@ -12,7 +12,7 @@
 | Журнали перевірок (VDMJ, Alloy, локальний прогін конвеєра) | `build/verification/` |
 | Рисунки, відрендерені з `models/` | `build/fig/` |
 | Лабораторні роботи 1–11 (у вигляді здачі) | https://github.com/vt232kod-debug/software-modeling |
-| Код, тести, Docker, конвеєр | https://git.ztu.edu.ua/vt232_kod/mapz-lab11, гілка `main`, коміт `8d22ca7` |
+| Код, тести, Docker, конвеєр | https://git.ztu.edu.ua/vt232_kod/mapz-lab11, гілка `main`, коміт `724176c` |
 
 `models/` проєкту коду збігається з `coursework/models/` (скрипт `tools/sync_models.sh`).
 

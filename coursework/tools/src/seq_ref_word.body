@@ -1,0 +1,108 @@
+title Під-взаємодія до сценарію А. UC05 «Отримати значення слова» + UC06 «Зберегти слово у словник»\nМежі: від кліку по слову до закриття картки слова
+
+actor "Зареєстрований\nкористувач" as U
+participant "overlay :\nExtensionOverlay\n(компонент 1)" as OV
+participant "adapter :\nYouTubeSubtitleSource\n(компонент 2)" as YT
+participant "api :\nApiGateway\n(компонент 4)" as API
+participant "content :\nContentModule\n(компонент 7)" as CNT
+participant "learning :\nLearningModule\n(компонент 6)" as LRN
+participant "entry :\nDictionaryEntry" as DICT
+participant "view :\nWordCardView" as CARD
+participant "dictionary :\nDictionary" as DCT
+participant "word :\nSavedWord" as SW
+
+== UC05: значення слова ==
+
+U -> OV : клікнути слово в репліці
+activate OV
+OV -> YT : buildWordSource(positionMs)
+activate YT
+YT --> OV : WordSource (слово, контекст)
+deactivate YT
+OV -> API : wordMeaning(word, context, languagePair)
+activate API
+API -> CNT : resolveLemma(word, sourceLanguage)
+activate CNT
+CNT -> CNT : normalizeForm(word)
+CNT --> CNT : лема
+CNT -> DICT : forAnyForm(form)
+activate DICT
+DICT --> CNT : Boolean
+deactivate DICT
+alt словникова стаття знайдена
+  CNT -> DICT : mainTranslations(3)
+  activate DICT
+  DICT --> CNT : головні значення
+  deactivate DICT
+  CNT --> API : значення (джерело: спільний довідник)
+else статті немає
+  CNT --> API : значення з перекладеної репліки
+end
+deactivate CNT
+API --> OV : значення, позначка джерела
+deactivate API
+
+create CARD
+OV -> CARD : <<create>>(meaning, context, source, accent)
+activate CARD
+CARD --> OV : картку створено
+OV -> CARD : show()
+CARD --> OV : картку показано
+deactivate CARD
+OV --> U : картка слова з озвучкою
+
+== UC06: збереження у словник ==
+
+opt користувач натиснув «Зберегти»
+  U ->> CARD : натиснути «Зберегти»
+  activate CARD
+  CARD ->> OV : saveRequested(lemma, context)
+  deactivate CARD
+  OV -> API : saveWord(lemma, translation, context, languagePair)
+  activate API
+  API -> CNT : linkToMoment(ms)
+  activate CNT
+  CNT --> API : URL моменту відео
+  deactivate CNT
+  API -> LRN : addToDictionary(lemma, translation, context, link, languagePair)
+  activate LRN
+  create SW
+  LRN -> SW : create(word, translation, context, sourceLanguage, targetLanguage, now)
+  activate SW
+  SW --> LRN : SavedWord (з ReviewCard у стані NEW)
+  deactivate SW
+  LRN -> DCT : addWord(word)
+  activate DCT
+  alt size() < MAX_WORDS
+    DCT --> LRN : слово додано
+    LRN --> API : слово у словнику
+    API --> OV : слово у словнику
+    OV --> U : позначка «слово у словнику»
+  else size() = MAX_WORDS
+    DCT --> LRN : WordLimitReachedException
+    LRN --> API : відмова: ліміт 100 слів
+    API --> OV : відмова, пропозиція підписки
+    OV --> U : повідомлення про ліміт
+  end
+  deactivate DCT
+  deactivate LRN
+  deactivate API
+end
+
+== Закриття картки ==
+
+U ->> CARD : закрити картку
+activate CARD
+CARD ->> OV : closed()
+deactivate CARD
+OV -> CARD : <<destroy>>
+destroy CARD
+deactivate OV
+
+note over DCT #FFFDF2
+  Ліміт 100 слів – передумова addWord()
+  (Z: ДодатиСлово → AddWord), а не інваріант.
+  Денний ліміт збережених слів з ЛР6 замінено
+  загальним (журнал змін № 4).
+end note
+@enduml

@@ -1,0 +1,45 @@
+title Під-взаємодія до сценарію Б: «Застосувати відповідь і перепланувати»\nМежі: від прийнятої відповіді до збереженого розписання
+
+participant "api :\nApiGateway\n(компонент 4)" as API
+participant "learning :\nLearningModule\n(компонент 6)" as LRN
+participant "card :\nReviewCard" as RS
+participant "Сховище даних\nPostgreSQL 17 + pgvector\n<<контейнер>>" as DB
+
+API -> LRN : applyAnswer(cardId, result)
+activate API
+activate LRN
+LRN -> RS : applyAnswer(result)
+activate RS
+alt result.grade ∈ {GOOD, EASY}
+  RS -> RS : nextInterval()
+  RS --> RS : interval : Duration
+  RS --> LRN : REVIEW (T2, T6, T7, T10); nextDue у днях
+else result.grade = HARD і state = REVIEW
+  RS -> RS : nextInterval()
+  RS --> RS : interval : Duration
+  RS --> LRN : REVIEW (T7)
+else result.grade = AGAIN і state = REVIEW
+  RS -> RS : shortStep(grade)
+  RS --> RS : 10 хв
+  RS --> LRN : RELEARNING (T8)
+else result.grade ∈ {AGAIN, HARD}, інші стани
+  RS -> RS : shortStep(grade)
+  RS --> RS : 10 або 15 хв
+  RS --> LRN : WAITING (T1, T4, T5) або RELEARNING (T9)
+end
+deactivate RS
+LRN ->> DB : зберегти розписання й подію сесії
+activate DB
+DB ->> LRN : запис підтверджено
+deactivate DB
+LRN --> API : новий стан картки й наступний строк
+deactivate LRN
+deactivate API
+
+note over RS #FFFDF2
+  ReviewCard отримує рівно одну подію applyAnswer(result).
+  Самовиклики nextInterval() і shortStep(grade) – дії входу
+  в REVIEW і в WAITING/RELEARNING; shortStep має параметр
+  оцінки (журнал змін № 9).
+end note
+@enduml

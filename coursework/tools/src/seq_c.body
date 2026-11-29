@@ -1,0 +1,80 @@
+title Сценарій В. UC09: розібрати будову речення сервісом ШІ\nІніціатор – користувач з підпискою. Межі: від кліку по реченню до показу розбору або відмови
+
+actor "Користувач\nз підпискою" as U
+participant "overlay :\nExtensionOverlay\n(компонент 1)" as OV
+participant "api :\nApiGateway\n(компонент 4)" as API
+participant "plans :\nPlansModule\n(компонент 5)" as PLN
+participant "counter :\nUsageCounter" as LIM
+participant "learning :\nLearningModule\n(компонент 6)" as LRN
+participant "cache :\nExplanationCache" as CEX
+participant "ai :\nAiTranslationGateway\n(компонент 8а)" as EXT
+participant "Сервіс ШІ\n<<зовнішня система>>" as AI
+
+== Перевірка денного ліміту ==
+
+U -> OV : клікнути речення в репліці
+activate OV
+OV -> API : analyzeSentence(sentence, languagePair)
+activate API
+API -> PLN : remaining(plan)
+activate PLN
+PLN -> LIM : remaining(plan)
+activate LIM
+LIM -> LIM : resetIn()
+LIM --> LIM : Duration
+LIM --> PLN : залишок, час до скидання
+deactivate LIM
+PLN --> API : залишок, час до скидання
+deactivate PLN
+
+alt залишок = 0
+  API --> OV : відмова: ліміт вичерпано
+  OV --> U : залишок і пропозиція підписки (UC18)
+else залишок > 0
+  API -> LRN : explainStructure(sentence, languagePair)
+  activate LRN
+  LRN -> CEX : find(key)
+  activate CEX
+  CEX -> CEX : isStale()
+  CEX --> CEX : Boolean
+  CEX --> LRN : response : JSON (можливо, порожньо)
+  deactivate CEX
+  alt пояснення в кеші й не застаріле
+    LRN --> API : розбір (джерело: спільний кеш)
+  else кеша немає або застаріле
+    LRN -> EXT : requestAnalysis(sentence, languagePair)
+    activate EXT
+    EXT ->> AI : запит на розбір речення
+    activate AI
+    AI ->> EXT : розбір (JSON)
+    deactivate AI
+    EXT --> LRN : розбір, постачальник
+    deactivate EXT
+    LRN -> CEX : save(key, response)
+    activate CEX
+    CEX --> LRN : збережено
+    deactivate CEX
+    LRN --> API : розбір (джерело: сервіс ШІ)
+  end
+  deactivate LRN
+  opt розбір отримано від сервісу ШІ
+    API ->> PLN : charge(1)
+    activate PLN
+    PLN -> LIM : charge(1)
+    activate LIM
+    LIM --> PLN : списано
+    deactivate LIM
+    deactivate PLN
+  end
+  API --> OV : розбір будови речення
+  OV --> U : члени речення, час, конструкції
+end
+deactivate API
+deactivate OV
+
+note over LIM #FFFDF2
+  Ліміт списується лише після реального
+  звернення до сервісу ШІ: влучання в кеш
+  нічого не коштує, тому opt стоїть після alt.
+end note
+@enduml

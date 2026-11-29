@@ -1,0 +1,138 @@
+title Сценарій Б. UC16: сесія інтервальних повторень\nІніціатор – зареєстрований користувач. Межі: від запуску сесії до показу підсумку
+
+actor "Зареєстрований\nкористувач" as U
+participant "web :\nWebUI\n(компонент 3)" as WEB
+participant "api :\nApiGateway\n(компонент 4)" as API
+participant "learning :\nLearningModule\n(компонент 6)" as LRN
+participant "card :\nReviewCard" as RS
+participant "word :\nSavedWord" as SW
+participant "topic :\nVocabularyTopic" as VOC
+
+== Формування черги сесії ==
+
+U -> WEB : запустити сесію повторень
+activate WEB
+WEB -> API : buildSessionQueue()
+activate API
+API -> LRN : buildQueue()
+activate LRN
+loop для кожної картки словника
+  LRN -> RS : isOverdue()
+  activate RS
+  RS --> LRN : Boolean
+  deactivate RS
+end
+LRN -> LRN : sortQueue(cards)
+LRN --> LRN : черга сесії
+LRN --> API : черга карток
+deactivate LRN
+API --> WEB : черга карток
+deactivate API
+
+== Цикл по картках черги ==
+
+loop поки в черзі сесії лишилися картки
+  WEB -> API : nextExercise()
+  activate API
+  API -> LRN : nextCard()
+  activate LRN
+  LRN -> RS : state()
+  activate RS
+  RS --> LRN : state : ReviewState
+  deactivate RS
+
+  alt state = NEW
+    LRN --> API : вправа «перше знайомство»
+  else state ∈ {WAITING, DUE}
+    LRN --> API : вправа короткого повтору
+  else state ∈ {REVIEW, RELEARNING}
+    LRN --> API : вправа повного відтворення
+  else state = POSTPONED
+    LRN --> API : картку в цю сесію не включати
+  end
+  deactivate LRN
+  API --> WEB : опис вправи
+  deactivate API
+
+  opt вправу показано, а не пропущено
+    WEB --> U : показати вправу
+
+    alt користувач виконав вправу
+      U -> WEB : відповідь користувача
+
+      WEB ->> API : pronounceWord(cardId, accent)
+      activate API
+      API -> LRN : pronounce(cardId, accent)
+      activate LRN
+      LRN -> SW : pronounce(accent)
+      activate SW
+      SW --> LRN : Audio
+      deactivate SW
+      LRN --> API : Audio
+      deactivate LRN
+      API ->> WEB : audioReady(url)
+      deactivate API
+
+      loop до трьох спроб, поки відповідь не зафіксовано
+        WEB -> API : submitAnswer(cardId, result, idempotencyKey)
+        alt запит дійшов до сервера
+          activate API
+          ref over API, LRN, RS : Застосувати відповідь і перепланувати\n(lab06_sequence_ref_apply_answer)
+          API --> WEB : новий стан картки й наступний строк
+          deactivate API
+        else мережа недоступна або таймаут
+          WEB -> WEB : waitTimeout(attempt)
+          WEB --> WEB : спробу буде повторено
+        end
+      end
+
+      WEB --> U : правильна відповідь і новий строк
+
+    else state ∈ {WAITING, DUE} і користувач натиснув «Відкласти»
+      U -> WEB : відкласти картку
+      WEB -> API : postponeCard(cardId)
+      activate API
+      API -> LRN : postpone(cardId)
+      activate LRN
+      LRN -> RS : postpone()
+      activate RS
+      RS --> LRN : POSTPONED, підстан запамʼятано (H)
+      deactivate RS
+      LRN --> API : картку виведено з черги
+      deactivate LRN
+      API --> WEB : картку виведено з черги
+      deactivate API
+      WEB --> U : картку відкладено
+    end
+  end
+end
+
+== Підсумок сесії ==
+
+WEB -> API : sessionSummary()
+activate API
+API -> LRN : collectSummary()
+activate LRN
+LRN -> VOC : progress()
+activate VOC
+VOC --> LRN : Real
+deactivate VOC
+LRN -> VOC : newCount()
+activate VOC
+VOC --> LRN : Int
+deactivate VOC
+LRN --> API : підсумок сесії
+deactivate LRN
+API --> WEB : підсумок сесії
+deactivate API
+WEB --> U : підсумок і прогрес тем
+deactivate WEB
+
+note over RS #FFFDF2
+  Умови першого alt – значення ReviewState
+  (діаграма станів, розділ 2.6). Гілка POSTPONED
+  не надсилає applyAnswer(): у цьому стані
+  переходу для події немає (TransitionRejected).
+  «Відкласти» дозволено лише з WAITING і DUE (T13).
+end note
+@enduml
